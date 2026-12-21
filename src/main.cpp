@@ -21,10 +21,10 @@
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <math.h>
-
+#include "secrets.h"
 // ---------------- Wi-Fi ----------------
-const char* WIFI_SSID = "YOUR_WIFI_NAME";      // <-- put your 2.4 GHz Wi-Fi name back here
-const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";  // <-- put your Wi-Fi password back here
+const char* WIFI_SSID = WIFI_SSID_VALUE;      // <-- put your 2.4 GHz Wi-Fi name back here
+const char* WIFI_PASS = WIFI_PASS_VALUE;  // <-- put your Wi-Fi password back here
 const char* HOSTNAME  = "noisemonitor";
 
 // ---------------- pins ----------------
