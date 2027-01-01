@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Factory noise network simulation</title>
+<meta name="claude:search" content="Simulation of several ESP32 noise monitors on a factory floor. Raise a machine's noise and watch the heat map, estimated source location, sensor readings and alerts update live.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0);--bg:#e9eef0;--card:#fff;--ink:#14252d;--mute:#546a74;--line:#c9d5da;--g:#23915a;--y:#c98a00;--r:#d13b33}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101c22;--card:#182a32;--ink:#e6eff2;--mute:#9bb0b9;--line:#304650}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101c22;--card:#182a32;--ink:#e6eff2;--mute:#9bb0b9;--line:#304650}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:14px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 6px}p{margin:4px 0;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;margin-top:10px;overflow-x:auto}
+canvas{width:100%;display:block;touch-action:manipulation}
+button{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink);cursor:pointer;margin:0 6px 6px 0}
+button[aria-pressed=true]{background:var(--r);color:#fff;border-color:var(--r)}
+#status{font-size:17px;font-weight:600;padding:10px;border-radius:5px;color:#fff;margin-top:10px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 10px}
+</style></head><body><main>
+<h1>Factory noise monitoring network</h1>
+<p>Simulation: 8 ESP32 nodes on one Wi-Fi network report to a central dashboard. Readings are modelled, not measured.</p>
+<div id="status" role="status"></div>
+<section><h2>Make a machine noisy</h2><div id="btns"></div>
+<canvas id="map" width="1000" height="600" aria-label="Factory floor noise map"></canvas>
+<p>Tap a sensor on the map to switch it off or on. Squares are machines, circles are sensors, the cross is the estimated noise source.</p></section>
+<div class="two">
+<section><h2>Live sensor readings</h2><table><thead><tr><th>Node<th>Level<th>Status<th>Peak</tr></thead><tbody id="rows"></tbody></table></section>
+<div><section><h2>Loudest reading, last 60 seconds</h2><canvas id="chart" width="600" height="220"></canvas></section>
+<section><h2>Alert log</h2><div id="log" style="max-height:160px;overflow:auto"><p>No alerts yet.</p></div></section></div></div>
+</main><script>
+const M=[['Press',10,9],['Lathe',29,8],['Grinder',50,10],['Compressor',11,28],['Loom',31,27],['Generator',49,28]].map(a=>({n:a[0],x:a[1],y:a[2],on:false,b:0}));
+const S=[[4,4],[20,4],[40,4],[56,4],[4,32],[20,32],[40,32],[56,32]].map((a,i)=>({id:'N'+(i+1),x:a[0],y:i<4?a[1]+10:a[1]-10,up:true,l:45,pk:0,z:0}));
+const $=i=>document.getElementById(i),map=$('map'),c=map.getContext('2d'),ch=$('chart').getContext('2d'),K=1000/60,hist=[];
+const col=l=>l>=80?'#d13b33':l>=70?'#c98a00':'#23915a',zn=l=>l>=80?2:l>=70?1:0,names=['Safe','Warning','Danger'];
+M.forEach(m=>{const b=document.createElement('button');b.textContent=m.n;b.setAttribute('aria-pressed',false);b.onclick=()=>{m.on=!m.on;b.setAttribute('aria-pressed',m.on);tick()};$('btns').append(b)});
+const level=(x,y)=>10*Math.log10(M.reduce((s,m)=>s+10**((m.b-20*Math.log10(Math.max(1,Math.hypot(x-m.x,y-m.y))))/10),10**4.5));
+map.onclick=e=>{const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*60,y=(e.clientY-r.top)/r.height*36;S.forEach(s=>{if(Math.hypot(s.x-x,s.y-y)<3){s.up=!s.up;s.z=0}});tick()};
+function log(t){const l=$('log');if(l.querySelector('p'))l.innerHTML='';const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+'  '+t;l.prepend(d);while(l.children.length>30)l.lastChild.remove()}
+let est=null,phase=0;
+function tick(){
+M.forEach(m=>m.b=(m.on?104:76)+Math.random()*3);
+S.forEach(s=>{if(!s.up)return;s.l=level(s.x,s.y)+Math.random()*2-1;s.pk=Math.max(s.pk,s.l);const z=zn(s.l);if(z>s.z)log(s.id+' '+names[z]+' at '+s.l.toFixed(1)+' dB');s.z=z});
+const live=S.filter(s=>s.up).sort((a,b)=>b.l-a.l),top=live[0],st=$('status');
+est=null;
+if(top&&top.l>=70){let w=0,x=0,y=0;live.slice(0,3).forEach(s=>{const k=10**(s.l/10);w+=k;x+=k*s.x;y+=k*s.y});x/=w;y/=w;
+const m=[...M].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];est={x,y};
+st.textContent=names[zn(top.l)]+': noise rising near '+m.n+'. Loudest node '+top.id+' reads '+top.l.toFixed(1)+' dB.'}
+else st.textContent=top?'All areas safe. Highest reading '+top.l.toFixed(1)+' dB.':'All sensors are offline.';
+st.style.background=top?col(top.l):'#546a74';
+hist.push(top?top.l:45);if(hist.length>120)hist.shift();
+$('rows').innerHTML=S.map(s=>'<tr><td>'+s.id+'<td>'+(s.up?s.l.toFixed(1)+' dB':'--')+'<td style="color:'+(s.up?col(s.l):'inherit')+'">'+(s.up?names[zn(s.l)]:'Offline')+'<td>'+s.pk.toFixed(1)).join('');
+chart();draw()}
+function draw(){
+for(let x=0;x<60;x+=1.5)for(let y=0;y<36;y+=1.5){const l=level(x+.75,y+.75);c.fillStyle=col(l);c.globalAlpha=1;c.clearRect(x*K,y*K,26,26);c.globalAlpha=Math.min(.75,Math.max(.08,(l-55)/45));c.fillRect(x*K,y*K,26,26)}
+c.globalAlpha=1;c.textAlign='center';c.font='bold 17px system-ui';
+const hub={x:30,y:18};
+S.forEach(s=>{if(!s.up)return;c.strokeStyle='#5b7d8c';c.setLineDash([4,8]);c.lineDashOffset=-phase;c.beginPath();c.moveTo(s.x*K,s.y*K);c.lineTo(hub.x*K,hub.y*K);c.stroke()});c.setLineDash([]);
+const box=(x,y,w,h,f,t)=>{c.fillStyle=f;c.fillRect(x*K-w/2,y*K-h/2,w,h);c.fillStyle='#fff';c.fillText(t,x*K,y*K+6)};
+M.forEach(m=>box(m.x,m.y,110,42,m.on?'#8d1f1a':'#34505c',m.n));box(30,18,110,34,'#14252d','Dashboard');
+S.forEach(s=>{c.beginPath();c.arc(s.x*K,s.y*K,25,0,7);c.fillStyle=s.up?col(s.l):'#777';c.fill();c.lineWidth=3;c.strokeStyle='#fff';c.stroke();c.lineWidth=1;c.fillStyle='#fff';c.fillText(s.id,s.x*K,s.y*K+6)});
+if(est){const x=est.x*K,y=est.y*K;c.strokeStyle='#000';c.lineWidth=5;c.beginPath();c.arc(x,y,20,0,7);c.moveTo(x-32,y);c.lineTo(x+32,y);c.moveTo(x,y-32);c.lineTo(x,y+32);c.stroke();c.lineWidth=1}}
+function chart(){ch.clearRect(0,0,600,220);const Y=v=>210-(v-40)*3;ch.font='13px system-ui';
+[50,70,80,100].forEach(v=>{ch.strokeStyle=ch.fillStyle=v==80?'#d13b33':v==70?'#c98a00':'#889ba3';ch.beginPath();ch.moveTo(30,Y(v));ch.lineTo(600,Y(v));ch.stroke();ch.fillText(v,4,Y(v)+4)});
+ch.strokeStyle='#2b86a8';ch.lineWidth=3;ch.beginPath();hist.forEach((v,i)=>ch.lineTo(30+i*4.75,Y(v)));ch.stroke();ch.lineWidth=1}
+tick();setInterval(()=>{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)phase+=6;tick()},500);
+</script></body></html>
