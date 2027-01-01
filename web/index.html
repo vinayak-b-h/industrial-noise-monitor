@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plant Noise Monitor</title>
+<title>Industrial Acoustic Intelligence</title>
 <meta name="theme-color" content="#1d6f8c">
 <style>
 :root{--bg:#e8ecef;--pn:#f7f9fa;--tx:#17262f;--mut:#5f7380;--bd:#cfd8de;--ac:#1d6f8c;--ok:#2f9e5e;--wn:#e0a100;--dg:#d43f3a}
@@ -39,10 +39,19 @@ body.wall #dtl,body.wall .g3{display:none}
 .ban{padding:10px 14px;border-radius:6px;color:#fff;font-weight:600;margin-bottom:10px}.pu{animation:bp 1s infinite}@keyframes bp{50%{opacity:.7}}
 #ppl{display:flex;flex-wrap:wrap;gap:2px;align-items:flex-end;margin:8px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+:root[data-t=dark]{--bg:#0a111c;--pn:#131d2b;--bd:#263446;--ac:#22c3dd;--tx:#e8eef5;--mut:#91a4b8}
+body{padding-left:200px}nav{position:fixed;inset:0 auto 0 0;width:200px;background:var(--pn);border-right:1px solid var(--bd);padding:14px 8px;display:flex;flex-direction:column;gap:4px;z-index:3;overflow:auto}
+nav button{text-align:left;border:0;padding:9px 10px}main{max-width:1400px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:10px;align-content:start}
+.g2,#dtl>div:last-child{display:contents!important}main>.ban,main>.hint,.kp,.w{grid-column:1/-1}.b.w{grid-column:auto}.kp,.p{margin:0!important;min-width:0}.p{border-radius:10px}
+.hide,#bset,body.pres nav,body.pres header select{display:none!important}body.pres{padding:0;font-size:16px}body.pres main{grid-template-columns:1fr}
+#dr{position:fixed;inset:0 0 0 auto;width:min(380px,100%);background:var(--pn);border-left:1px solid var(--bd);box-shadow:-8px 0 24px #0006;padding:14px;overflow:auto;z-index:4}
+@media(max-width:760px){body{padding:0}nav{position:static;width:auto;flex-direction:row}nav button{white-space:nowrap}}
+#mp{max-width:820px;display:block;margin:auto}body.pres #mp{max-width:1300px}
 </style></head><body>
-<header><h1>Plant Noise Monitor <span style="font-weight:400;color:var(--mut);font-size:13px">Industrial exposure overview</span></h1>
+<header><h1>Industrial Acoustic Intelligence <span style="font-weight:400;color:var(--mut);font-size:13px">Smart noise detection, exposure monitoring and mitigation</span></h1>
 <span class="st"><span class="dot" id="dot"></span><span id="ct">Connecting</span></span><span class="st" id="ck"></span>
-<select id="sp" title="Speeds up the dose clock for simulated zones"><option value="1">Sim speed 1x</option><option value="30">Sim speed 30x</option><option value="300">Sim speed 300x</option></select>
+<select id="sp" title="Speeds up the dose clock for simulated zones"><option value="1">Dose clock 1x</option><option value="30">Dose clock 30x</option><option value="300">Dose clock 300x</option></select>
 <span style="display:flex"><button id="mlive" class="on">Live monitoring</button><button id="msim">Simulation lab</button></span><button id="bset">Settings</button><button id="bth">Dark mode</button><button id="bw">Wall display</button></header>
 <div class="p" id="spn" style="display:none;margin:10px 16px"><div class="ctl"><div><label><span>ESP32 address (leave blank if this page is served by the ESP32)</span></label><input id="di" placeholder="192.168.1.50 or noisemonitor.local" style="width:100%;padding:6px"></div><div><label><span>Sensor is installed in</span></label><select id="zsel" style="width:100%"></select></div></div><div class="opts"><button id="sv">Save and reload</button><span class="hint" style="margin:0">An app opened over HTTPS cannot call an http:// ESP32. Use the ESP32 page or localhost on the same Wi-Fi.</span></div></div>
 <main>
@@ -55,7 +64,7 @@ body.wall #dtl,body.wall .g3{display:none}
  <div class="p"><h2>Noise map <span style="font-weight:400;color:var(--mut)">(colour = sound level, select a zone)</span></h2>
   <canvas id="mp" width="1280" height="696" style="height:auto;aspect-ratio:640/348;cursor:pointer" aria-label="Noise map of the factory floor"></canvas>
   <div class="hint" style="font-size:13px;color:var(--tx)" id="loc"></div></div>
- <div class="p"><h2>Zone ranking</h2><div class="tw"><table><thead><tr><th>#</th><th>Zone</th><th>dB</th><th>Last 15 s</th><th>Status</th><th>Dose</th><th>Safe stay</th><th>Crew</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+ <div class="p"><h2>Zone ranking</h2><div class="tw"><table><thead><tr><th>#</th><th>Zone</th><th>dB</th><th>Trend</th><th>Status</th><th>Dose</th><th>Safe stay</th><th>Crew</th></tr></thead><tbody id="tb"></tbody></table></div></div>
 </div>
 <div class="g2" id="dtl">
  <div class="p"><div class="dh"><div><h2 id="zn" style="font-size:16px;margin:0"></h2><div class="hint" id="zs"></div></div><div class="big"><span id="db">--</span> <small>dB</small></div><span class="b" id="zb">--</span><button id="fl">Simulate machine fault</button></div>
@@ -88,7 +97,7 @@ const Z=[
 {n:'Packaging',b:73,nz:4,cyc:[6,7,.5],crew:10,r:[226,194,192,138]},
 {n:'Loading Dock',b:66,nz:4,rnd:[24,.012,6],crew:5,r:[426,194,96,138]},
 {n:'Control Room',b:49,nz:3,crew:3,r:[530,194,96,138]}];
-Z.forEach((z,i)=>Object.assign(z,{i,db:z.b,h:[],e:0,n:0,pk:0,dose:0,st:0,warn:80,danger:85,std:0,ev:0,ft:0,leq:0,twa:0,ttl:-1,fails:0,dev:false,cal:35,mute:false}));
+Z.forEach((z,i)=>Object.assign(z,{i,db:z.b,h:[],e:0,ns:0,pk:0,dose:0,st:0,warn:80,danger:85,std:0,ev:0,ft:0,leq:0,twa:0,ttl:-1,fails:0,dev:false,cal:35,mute:false}));
 Z.forEach(z=>z.man=z.b);const PPE=()=>MODE=='sim'&&$('ppeon').checked;
 Z[LZ].warn=70;Z[LZ].danger=80;
 const A=[];let sel=3,T=0,speed=1,win=60,paused=0,frozen=0,hover=null,busy=0,polling=0;
@@ -97,27 +106,30 @@ const fh=h=>{const m=Math.round(h*60);return m>=60?Math.floor(m/60)+' h '+String
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),stOf=(z,db)=>db>=z.danger?2:db>=z.warn?1:0;
 
 /* ---------- simulation ---------- */
-function sim(z,dt){
- if(MODE=='sim'&&!AUTO){z.cur=z.cur??z.man;z.cur+=(z.man-z.cur)*.3;let v=z.cur+(Math.random()-.5)*1.6;if(z.ft>0){z.ft-=dt;v+=12}return cl(v,30,120)}
- let v=z.b+(Math.random()-.5)*z.nz+2*Math.sin(T/37+z.i*2);
- if(z.cyc&&(T%z.cyc[1])/z.cyc[1]<z.cyc[2])v+=z.cyc[0];
- if(z.imp&&T%z.imp[1]<.6)v+=z.imp[0]*(1-(T%z.imp[1])/.6);
- if(z.rnd){if(z.ev>0){z.ev-=dt;v+=z.rnd[0]}else if(Math.random()<z.rnd[1])z.ev=z.rnd[2]}
- if(z.ft>0){z.ft-=dt;v+=12}
- return cl(v,30,115);
+let rate=.5,simPaused=false,acc=0;
+const off=z=>!!z.fail||(z.i==LZ&&MODE!='sim'&&!DEMO&&!z.dev);
+function sim(z){
+ let t=MODE=='sim'&&!AUTO?z.man:z.b;
+ if(MODE!='sim'||AUTO){if(z.cyc&&(T%(z.cyc[1]*3))/(z.cyc[1]*3)<z.cyc[2])t+=z.cyc[0];
+  if(z.rnd){if(z.ev>0){z.ev--;t+=z.rnd[0]}else if(Math.random()<z.rnd[1])z.ev=z.rnd[2]}}
+ if(z.ft>0){z.ft--;t+=12}
+ z.cur=z.cur??z.b;z.cur+=.4*(t-z.cur);
+ return cl(z.cur+(Math.random()-.5)*.6,30,120);
 }
 function push(z,db,dtE,dev){
  z.db=db;z.pk=Math.max(z.pk,db);
- if(!dev){z.e+=Math.pow(10,db/10);z.n++;
+ if(!dev){z.e+=Math.pow(10,db/10);z.ns++;
   const de=db-(PPE()?20:0);if(de>=80)z.dose+=dtE/3600/al(de,0)*100;
-  z.leq=10*Math.log10(z.e/z.n);z.twa=z.dose>0?85+3/Math.log10(2)*Math.log10(z.dose/100):0;
+  z.leq=10*Math.log10(z.e/z.ns);z.twa=z.dose>0?85+3/Math.log10(2)*Math.log10(z.dose/100):0;
   z.ttl=de>=80?Math.max(0,100-z.dose)/100*al(de,0)*3600:-1;}
  z.h.push({t:Date.now(),db});if(z.h.length>2400)z.h.shift();
  let s=stOf(z,db);if(!dev&&s<z.st&&db>(z.st==2?z.danger:z.warn)-2)s=z.st;
+ if(!dev&&s>z.st){z.up=(z.up||0)+1;if(z.up<2)s=z.st;else z.up=0}else z.up=0;
  if(s!==z.st){if(s>z.st)alarm(z,s,db);z.st=s}
 }
 function alarm(z,s,db){
- A.unshift({t:Date.now(),z:z.n,s,db,k:0});if(A.length>60)A.pop();
+ if(A.some(a=>a.z==z.n&&a.s==s&&Date.now()-a.t<10000))return;
+ A.unshift({lim:s==2?z.danger:z.warn,t:Date.now(),z:z.n,s,db,k:0});if(A.length>60)A.pop();
  if($('snd').checked&&s==2)try{au=au||new(window.AudioContext||window.webkitAudioContext)();const o=au.createOscillator(),g=au.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(au.destination);o.start();o.stop(au.currentTime+.4)}catch(e){}
 }
 let au=null;
@@ -134,9 +146,10 @@ async function poll(){
 
 /* ---------- main loop ---------- */
 function tick(){
- const dt=.25;T+=dt;poll();
- Z.forEach(z=>{if(z.dev)return;push(z,sim(z,dt),dt*speed,0)});
- render();
+ poll();acc+=250;let step=!simPaused&&acc>=1000/rate;
+ if(step){const sec=acc/1000;acc=0;T++;Z.forEach(z=>{if(!z.dev&&!off(z))push(z,sim(z),sec*speed,0)})}
+ Z.forEach(z=>{if(off(z)){z.db=0;z.st=0}});
+ if(step||Z[LZ].dev)render();
 }
 
 /* ---------- rendering ---------- */
@@ -144,16 +157,16 @@ const sv=(h,k)=>{const p=h.slice(-60);if(p.length<2)return'';const pts=p.map((q,
 let mark=null;
 function render(force){
  const nd=Z.filter(z=>z.st==2).length,nw=Z.filter(z=>z.st==1).length,lo=Z.reduce((a,z)=>z.db>a.db?z:a,Z[0]);
- const pl=10*Math.log10(Z.reduce((a,z)=>a+Math.pow(10,z.db/10),0)/Z.length),ex=Z.reduce((a,z)=>a+(z.db>=85?z.crew:0),0),nk=A.filter(a=>!a.k).length;
+ const pl=10*Math.log10(Z.filter(z=>!off(z)).reduce((a,z,i,f)=>a+Math.pow(10,z.db/10)/f.length,0)),ex=Z.reduce((a,z)=>a+(z.db>=85?z.crew:0),0),nk=A.filter(a=>!a.k).length;
  const K=(l,v,s,c)=>'<div class="p"><div class="l">'+l+'</div><div class="v"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div><div class="s">'+s+'</div></div>';
  $('kp').innerHTML=K('Plant status',nd?nd+' zone'+(nd>1?'s':'')+' in danger':nw?nw+' in warning':'All zones safe',Z.length+' zones monitored',CL[nd?2:nw?1:0])+
   K('Loudest zone',lo.n,lo.db.toFixed(1)+' dB')+K('Plant average',pl.toFixed(1)+' dB','energy average of all zones')+
   K('Workers at 85 dB or more',ex,'of '+Z.reduce((a,z)=>a+z.crew,0)+' on the floor',ex?CL[2]:null)+K('Unacknowledged alerts',nk,A.length+' in the log',nk?CL[1]:null);
  const rk=[...Z].sort((a,b)=>b.db-a.db);
- $('tb').innerHTML=rk.map((z,i)=>{const sc=z.st;return'<tr class="r'+(z.i==sel?' sel':'')+'" data-i="'+z.i+'"><td>'+(i+1)+'</td><td>'+z.n+(z.i==LZ?'<span class="lv">'+(z.dev?'LIVE':'SIM')+'</span>':'')+'</td><td><b>'+z.db.toFixed(1)+'</b></td><td>'+sv(z.h,z.st)+'</td><td><span class="b '+BC[sc]+'">'+SN[sc]+'</span></td><td>'+z.dose.toFixed(1)+'%</td><td>'+(z.db>=80?fh(al(z.db,z.std)):'No limit')+'</td><td>'+z.crew+'</td></tr>'}).join('');
+ $('tb').innerHTML=rk.map((z,i)=>{const sc=z.st;return'<tr class="r'+(z.i==sel?' sel':'')+'" data-i="'+z.i+'"><td>'+(i+1)+'</td><td>'+z.n+(z.i==LZ?'<span class="lv">'+(z.dev?'LIVE':'SIM')+'</span>':'')+'</td><td><b>'+(off(z)?'--':z.db.toFixed(1))+'</b></td><td>'+sv(z.h,z.st)+'</td><td><span class="b '+BC[sc]+'">'+(off(z)?'OFFLINE':SN[sc])+'</span></td><td>'+z.dose.toFixed(1)+'%</td><td>'+(z.db>=80?fh(al(z.db,z.std)):'No limit')+'</td><td>'+z.crew+'</td></tr>'}).join('');
  $('tb').onclick=e=>{const t=e.target.closest('tr');if(t){sel=+t.dataset.i;mark=null;render(1)}};
  const z=Z[sel];$('zn').textContent=z.n;$('db').textContent=z.db.toFixed(1);$('zb').textContent=SN[z.st];$('zb').className='b '+BC[z.st];
- $('zs').textContent=MODE=='sim'?'Simulated zone (you control the noise)':z.i==LZ?(z.dev?'Live ESP32 sensor':'ESP32 not reachable: showing simulation'):'Simulated zone';
+ $('zs').textContent=MODE=='sim'?'Simulated zone (you control the noise)':z.i==LZ?(z.dev?'Live ESP32 sensor':'ESP32 offline: no live reading'):'Simulated zone';
  const pc=v=>cl((v-30)/80,0,1)*100;$('ga').style.background='linear-gradient(90deg,'+CL[0]+' '+pc(z.warn)+'%,'+CL[1]+' '+pc(z.warn)+'%,'+CL[1]+' '+pc(z.danger)+'%,'+CL[2]+' '+pc(z.danger)+'%)';$('mk').style.left='calc('+pc(z.db)+'% - 2px)';
  const T2=(l,v)=>'<div class="t"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>';
  $('tl').innerHTML=T2('Average (LAeq)',z.leq.toFixed(1)+' dB')+T2('8-hour average (TWA)',z.twa.toFixed(1)+' dB')+T2('Peak',z.pk.toFixed(1)+' dB')+T2('Daily dose',z.dose.toFixed(1)+' %')+T2('Safe stay now',z.db>=80?fh(al(z.db,z.std)):'No limit')+T2('Dose full in',z.ttl>=0?fh(z.ttl/3600):'Not building');
@@ -161,8 +174,8 @@ function render(force){
  $('fl').style.display=z.i==LZ&&MODE!='sim'?'none':'';
  $('dev').style.display=z.i==LZ&&z.dev?'':'none';
  $('nk').textContent=nk;
- $('al').innerHTML=A.length?A.map((a,i)=>'<li class="'+(a.k?'k':'')+'"><span class="b '+BC[a.s]+'">'+SN[a.s]+'</span><span><b>'+a.z+'</b> '+a.db.toFixed(1)+' dB<br><small style="color:var(--mut)">'+new Date(a.t).toLocaleTimeString()+'</small></span>'+(a.k?'':'<button data-k="'+i+'">Ack</button>')+'</li>').join(''):'<li style="color:var(--mut)">No alerts yet.</li>';
- const dc=Z[LZ].dev;$('dot').className='dot'+(dc?' on':'');$('ct').textContent=MODE=='sim'?'Simulation lab: all zones simulated':DEMO?'Demo mode (all simulated)':dc?'ESP32 connected':(location.protocol=='https:'?'Device not reachable from an HTTPS page: simulated':'ESP32 offline: sensor zone simulated');
+ $('al').innerHTML=A.length?A.map((a,i)=>'<li class="'+(a.k?'k':'')+'"><span class="b '+BC[a.s]+'">'+SN[a.s]+'</span><span><b>'+a.z+'</b> '+a.db.toFixed(1)+' dB (limit '+a.lim+' dB)<br>'+(a.s==2?'Wear hearing protection, limit time, inspect the source':'Check the area, have protection ready')+'<br><small style="color:var(--mut)">'+new Date(a.t).toLocaleTimeString()+'</small></span>'+(a.k?'':'<button data-k="'+i+'">Ack</button>')+'</li>').join(''):'<li style="color:var(--mut)">No alerts yet.</li>';
+ const dc=Z[LZ].dev;$('dot').className='dot'+(dc?' on':'');$('ct').textContent=MODE=='sim'?'Simulation lab: all zones simulated':DEMO?'Demo mode (all simulated)':dc?'ESP32 connected':(location.protocol=='https:'?'Device not reachable from an HTTPS page: simulated':'ESP32 offline');
  $('ck').textContent=new Date().toLocaleTimeString();locate();extras(z);
  if(Date.now()>busy&&z.dev){$('sw').value=z.warn;$('vw').textContent=z.warn;$('sd').value=z.danger;$('vd').textContent=z.danger;$('sc').value=z.cal;$('vc').textContent=z.cal;$('mute').checked=z.mute;$('std').value=z.std}
 }
@@ -194,7 +207,7 @@ const att=(z,x,y)=>{const c=cen(z);return Math.pow(10,(z.db-20*Math.log10(Math.m
 const field=(x,y)=>10*Math.log10(Z.reduce((a,z)=>a+att(z,x,y),0));
 function contrib(){const p=spos(),l=Z.map(z=>({z,e:att(z,p[0],p[1]),d:Math.hypot(p[0]-cen(z)[0],p[1]-cen(z)[1])}));return l.sort((a,b)=>b.e-a.e)}
 function locate(){const c=contrib(),S=Z[LZ],t=c.reduce((a,q)=>a+q.e,0);
- $('loc').innerHTML='<b>Noise source locator</b> (sensor in '+S.n+', '+S.db.toFixed(1)+' dB, '+(S.dev?'live':'simulated')+'): '+c.slice(0,3).map(q=>q.z.n+' <b>'+Math.round(q.e/t*100)+'%</b>'+(q.z.i==LZ?'':' ('+Math.round(q.d*.2)+' m away)')).join(', ')+'. Main source: <b>'+c[0].z.n+'</b>. Shares are estimated from the zone model.'}
+ $('loc').innerHTML='<b>Illustrative source estimate (model, not measured)</b> (sensor in '+S.n+', '+S.db.toFixed(1)+' dB, '+(S.dev?'live':'simulated')+'): '+c.slice(0,3).map(q=>q.z.n+' <b>'+Math.round(q.e/t*100)+'%</b>'+(q.z.i==LZ?'':' ('+Math.round(q.d*.2)+' m away)')).join(', ')+'. Main source: <b>'+c[0].z.n+'</b>. Shares are estimated from the zone model.'}
 function drawMap(){
  const c=$('mp'),x=c.getContext('2d'),st=getComputedStyle(document.documentElement),tx=st.getPropertyValue('--tx').trim(),bg=st.getPropertyValue('--pn').trim(),t=performance.now()/1000;
  x.setTransform(2,0,0,2,0,0);x.clearRect(0,0,640,348);x.fillStyle=bg;x.fillRect(0,0,640,348);
@@ -247,7 +260,7 @@ $('sp').onchange=e=>speed=+e.target.value;
 $('fl').onclick=()=>{Z[sel].ft=20};
 $('al').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){A[+k].k=1;render()}};
 $('ak').onclick=()=>{A.forEach(a=>a.k=1);render()};
-$('rst').onclick=async()=>{if(!confirm('Reset statistics for all zones?'))return;if(!DEMO)await fetch(BASE+'/reset').catch(()=>{});Z.forEach(z=>{Object.assign(z,{e:0,n:0,pk:0,dose:0,leq:0,twa:0,ttl:-1,h:[]})});A.length=0;render()};
+$('rst').onclick=async()=>{if(!confirm('Reset statistics for all zones?'))return;if(!DEMO)await fetch(BASE+'/reset').catch(()=>{});Z.forEach(z=>{Object.assign(z,{e:0,ns:0,pk:0,dose:0,leq:0,twa:0,ttl:-1,h:[]})});A.length=0;render()};
 document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{win=+b.dataset.w;document.querySelectorAll('[data-w]').forEach(o=>o.classList.toggle('on',o===b))});
 $('bp').onclick=()=>{paused=!paused;if(paused)frozen=Date.now();$('bp').textContent=paused?'Resume':'Pause';$('bp').classList.toggle('on',paused)};
 $('ch').onpointermove=e=>hover=e.offsetX;$('ch').onpointerleave=()=>hover=null;
@@ -255,4 +268,42 @@ $('csv').onclick=()=>{const z=Z[sel],t='time,zone,db\n'+z.h.map(p=>new Date(p.t)
 $('bth').onclick=()=>{const d=document.documentElement.dataset.t!=='dark';document.documentElement.dataset.t=d?'dark':'';$('bth').textContent=d?'Light mode':'Dark mode'};
 $('bw').onclick=()=>{const k=document.body.classList.toggle('wall');$('bw').classList.toggle('on',k);$('bw').textContent=k?'Show details':'Wall display'};
 render();setInterval(tick,250);setInterval(draw,66);
-</script></body></html>
+</script><script>
+const VW=['Overview','Sensor Network','Factory Digital Twin','Exposure Analytics','Acoustic Intelligence','Incident Centre','Simulation Lab','Settings'];
+const INFO=[['Die impact, worn bearings, loose guards','Damping pads, vibration isolation, enclosure'],['Tool chatter, spindle wear, chip conveyor','Maintain tooling, machine enclosure, damping'],['Air leaks, intake noise, vibrating mounts','Acoustic enclosure, intake silencer, leak repair'],['Pneumatic tools, part impacts','Quieter nozzles, padded benches'],['Conveyor rollers, sealing machines','Lubricate rollers, local barriers'],['Vehicles, dropped pallets','Dock buffers, schedule noisy handling'],['Noise leaking from nearby areas','Seal doors, absorbent panels']];
+const M=document.querySelector('main'),mk=(h,c)=>{const d=document.createElement('div');d.className='p '+(c||'');d.innerHTML=h;M.append(d);return d};
+const q=i=>$(i).closest('.p');let view=0,nodeSel=null,tab=0;
+const net=mk('','w'),intel=mk('','w'),simc=mk('<div class="opts" style="margin:0"><button id="go">Start simulation mode</button><button id="sim-p">Pause simulation</button><button id="sim-r">Reset scenario</button><select id="rt"><option value=".5">Update speed 0.5×</option><option value="1">1×</option><option value="2">2×</option></select></div>','w');
+const S=[[M.querySelector('.kp'),[0,3]],[simc,[6]],[$('lab'),[6]],[q('mp'),[0,2]],[q('tb'),[0,3]],[net,[1]],[q('ch'),[0,2,3]],[intel,[4]],[q('al'),[0,5]],[$('spn'),[7]],[$('dev'),[7]],[q('rst'),[7]]];
+M.insertBefore($('spn'),M.firstChild);$('spn').style.display='';q('mp').classList.add('w');
+const nav=document.createElement('nav');document.body.prepend(nav);
+VW.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>go(i);nav.append(b)});
+function go(i){view=i;S.forEach(([e,v])=>e.classList.toggle('hide',!v.includes(i)));[...nav.children].forEach((b,j)=>b.classList.toggle('on',i==j));render();draw()}
+const stat=z=>off(z)?'OFFLINE':SN[z.st],kind=z=>z.i==LZ&&MODE!='sim'&&!DEMO?'Physical':'Simulated',last=z=>z.h.length?new Date(z.h[z.h.length-1].t).toLocaleTimeString():'never';
+function extra(){
+ if(off(Z[sel])){$('db').textContent='--';$('zb').textContent='OFFLINE';$('desc').textContent='No reading: node offline.';$('ppe').textContent='';$('ppl').innerHTML=''}
+ if(view==1)net.innerHTML='<h2>Sensor nodes</h2><div class="tw"><table><tr><th>Node<th>Zone<th>dB<th>State<th>Source<th>Last update</tr>'+Z.map(z=>'<tr class="r" data-n="'+z.i+'"><td>N'+(z.i+1)+'<td>'+z.n+'<td>'+(off(z)?'--':z.db.toFixed(1))+'<td>'+stat(z)+'<td>'+kind(z)+'<td>'+last(z)).join('')+'</table></div>';
+ if(view==4)intel.innerHTML='<h2>Exceedances and probable causes</h2><p class="hint">Typical causes for each area. The microphone measures level only and cannot identify a fault.</p><div class="tw"><table><tr><th>Zone<th>Peak<th>Average<th>Alerts<th>Probable causes<th>Controls</tr>'+Z.map(z=>'<tr><td>'+z.n+'<td>'+z.pk.toFixed(1)+'<td>'+z.leq.toFixed(1)+'<td>'+A.filter(a=>a.z==z.n).length+'<td>'+INFO[z.i][0]+'<td>'+INFO[z.i][1]).join('')+'</table></div>';
+ if(nodeSel!==null)drawer()}
+const dr=document.createElement('aside');dr.id='dr';dr.className='hide';document.body.append(dr);
+function drawer(){const z=Z[nodeSel],h=z.h.slice(-60),Y=v=>110-(v-30);
+ const body=[
+ '<p class="big">'+(off(z)?'--':z.db.toFixed(1))+' <small>dB</small></p><p>'+stat(z)+' · '+kind(z)+'<br>Location: '+z.n+'<br>Average '+z.leq.toFixed(1)+' dB, peak '+z.pk.toFixed(1)+' dB<br>Last update: '+last(z)+'</p>'+(kind(z)=='Simulated'?'<button data-f>'+(z.fail?'Restore node':'Simulate node failure')+'</button>':''),
+ '<svg viewBox="0 0 236 90"><path stroke="'+CL[1]+'" d="M0 '+Y(z.warn)+'H236"/><path stroke="'+CL[2]+'" d="M0 '+Y(z.danger)+'H236"/><polyline fill="none" stroke="currentColor" points="'+h.map((p,i)=>i*4+','+Y(p.db)).join(' ')+'"/></svg>'+A.filter(a=>a.z==z.n).slice(0,5).map(a=>'<p>'+new Date(a.t).toLocaleTimeString()+' '+SN[a.s]+' '+a.db.toFixed(1)+' dB</p>').join(''),
+ '<p><b>Probable causes:</b> '+INFO[z.i][0]+'</p><p class="hint">Based on the equipment typical of this area, not detected from the sound. No confidence score is calculated.</p>',
+ '<p><b>Engineering:</b> '+INFO[z.i][1]+'</p><p><b>Administrative:</b> rotate workers, limit time in zone.</p><p><b>Protection:</b> earplugs or earmuffs above the danger limit.</p>'];
+ dr.innerHTML='<h2>N'+(z.i+1)+' · '+z.n+'</h2>'+['Overview','History','Diagnosis','Prevention'].map((t,i)=>'<button data-t="'+i+'" class="'+(i==tab?'on':'')+'">'+t+'</button>').join(' ')+' <button data-x>Close</button>'+body[tab]}
+const open=i=>{nodeSel=i;sel=i;tab=0;dr.classList.remove('hide');render()};
+dr.onpointerdown=e=>{const d=e.target.dataset;if(d.t!==undefined)tab=+d.t;else if(d.x!==undefined){nodeSel=null;dr.classList.add('hide');return}else if(d.f!==undefined){Z[nodeSel].fail=!Z[nodeSel].fail}else return;drawer()};
+net.onclick=e=>{const r=e.target.closest('[data-n]');if(r)open(+r.dataset.n)};
+$('mp').addEventListener('click',e=>{const b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)*640/b.width,y=(e.clientY-b.top)*348/b.height,z=Z.find(z=>x>=z.r[0]&&x<=z.r[0]+z.r[2]&&y>=z.r[1]&&y<=z.r[1]+z.r[3]);if(z)open(z.i)});
+const r0=render;render=f=>{r0(f);extra()};
+$('go').onclick=()=>setMode('sim');$('rt').onchange=e=>rate=+e.target.value;
+$('sim-p').onclick=e=>{simPaused=!simPaused;e.target.textContent=simPaused?'Resume simulation':'Pause simulation'};
+$('sim-r').onclick=()=>{AUTO=$('auto').checked=false;$('ppeon').checked=false;Z.forEach(z=>{setMan(z.i,z.b);z.fail=false;z.ft=z.ev=0})};
+const pb=document.createElement('button');pb.textContent='Presentation';document.querySelector('header').append(pb);
+const pres=on=>{document.body.classList.toggle('pres',on);pb.textContent=on?'Exit presentation':'Presentation';if(on){rate=.5;$('rt').value='.5';go(0);document.documentElement.requestFullscreen?.().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen()};
+pb.onclick=()=>pres(!document.body.classList.contains('pres'));addEventListener('keydown',e=>{if(e.key=='Escape')pres(false)});
+document.documentElement.dataset.t='dark';$('bth').textContent='Light mode';go(0);
+</script>
+</body></html>
