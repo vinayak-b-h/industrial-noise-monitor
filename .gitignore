@@ -5,3 +5,8 @@
 .vscode/ipch
 include/secrets.h
 include/app_page.h
+
+# ACOUSTIQ web application build
+app/node_modules/
+app/tsconfig.tsbuildinfo
+site-dist/

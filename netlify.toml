@@ -1,2 +1,10 @@
 [build]
-  publish = "web"
+  command = "cd app && npm ci && npm run build"
+  publish = "site-dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# The application is hash-routed (#/command … #/settings), so no SPA redirects
+# are required. Long-lived caching is left to Netlify's defaults for hashed
+# assets; index.html stays fresh so a new deploy is picked up immediately.

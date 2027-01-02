@@ -1,0 +1,10 @@
+p1-command -> h1="Command Centre" hash="#/command"
+p2-network -> h1="Acoustic Network" hash="#/network"
+p3-source -> h1="Source Intelligence" hash="#/source"
+p4-prevention -> h1="Preventive Measures" hash="#/prevention"
+p5-exposure -> h1="Exposure & Safety" hash="#/exposure"
+p6-lab -> h1="Engineering Lab" hash="#/lab"
+p7-settings -> h1="Settings" hash="#/settings"
+p8-presentation -> sidebar=false
+p9-light -> theme=light
+ERRORS:
